@@ -1,0 +1,45 @@
+version: "3"
+services:
+  # 1. DATABASE
+  postgres:
+    image: postgres:15.15
+    container_name: crypto_postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: postgres
+    ports:
+      - "5433:5432" # Mac Port : Container Port
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - crypto_net
+
+  # 2. AIRFLOW
+  airflow:
+    build: . # Uses your Dockerfile to install pandas
+    container_name: crypto_airflow
+    depends_on:
+      - postgres
+    environment:
+      - AIRFLOW__CORE__EXECUTOR=LocalExecutor
+      - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=postgresql+psycopg2://postgres:password@postgres:5432/postgres
+      - AIRFLOW__CORE__LOAD_EXAMPLES=False
+      # These variables tell load.py where to find the database
+      - DB_HOST=postgres
+      - DB_PORT=5432
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./scripts:/opt/airflow/scripts
+      - ./data:/opt/airflow/data
+    ports:
+      - "8080:8080"
+    command: bash -c "airflow db migrate && airflow users create --username admin --firstname Admin --lastname User --role Admin --email admin@example.com --password admin && airflow standalone"
+    networks:
+      - crypto_net
+
+volumes:
+  postgres_data:
+
+networks:
+  crypto_net:
